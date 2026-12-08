@@ -40,6 +40,20 @@ public class SimulacaoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(simulacaoService.salvar(request, usuario));
     }
 
+    private final PreviasSimulacao previas;
+
+    public record ConfirmacaoPrevia(@jakarta.validation.constraints.NotBlank
+                                    @jakarta.validation.constraints.Size(max = 100) String nome) {}
+
+    @PostMapping("/previas/{id}/confirmar")
+    public ResponseEntity<SimulacaoResponse> confirmar(@PathVariable java.util.UUID id,
+            @Valid @RequestBody ConfirmacaoPrevia dados, Authentication authentication) {
+        Usuario usuario = usuarioService.buscarUsuarioLogado(authentication);
+        SimulacaoResponse resposta = previas.confirmar(id, usuario.getId(),
+                previa -> simulacaoService.salvarPrevia(dados.nome(), previa, usuario));
+        return ResponseEntity.status(HttpStatus.CREATED).body(resposta);
+    }
+
     @PostMapping("/comparar")
     public ResponseEntity<ComparacaoSimulacoesResponse> comparar(@RequestBody CompararSimulacoesRequest request, Authentication authentication) {
         Usuario usuario = usuarioService.buscarUsuarioLogado(authentication);

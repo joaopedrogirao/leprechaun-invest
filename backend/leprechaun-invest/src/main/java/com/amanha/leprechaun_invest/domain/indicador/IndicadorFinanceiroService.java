@@ -18,39 +18,49 @@ public class IndicadorFinanceiroService {
 
     private final RestTemplate restTemplate = new RestTemplate();
 
-    public BigDecimal buscarTaxaAnual(Investimento investimento) {
-        BigDecimal taxaBase = buscarTaxaBasePorCodigoApi(investimento.getCodigoApi());
+    public Taxa buscarTaxaAnual(Investimento investimento) {
+        Taxa taxaBase = buscarTaxaBasePorCodigoApi(investimento.getCodigoApi());
 
         if (investimento.getIndexador() == Indexador.IPCA) {
             BigDecimal taxaFixa = investimento.getTaxaFixaAnual() != null
                     ? investimento.getTaxaFixaAnual()
                     : BigDecimal.ZERO;
 
-            return taxaBase.add(taxaFixa);
+            return taxaBase.comValor(taxaBase.valor().add(taxaFixa));
         }
 
         if (investimento.getPercentualIndexador() != null) {
-            return taxaBase
+            return taxaBase.comValor(taxaBase.valor()
                     .multiply(investimento.getPercentualIndexador())
-                    .divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP);
+                    .divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP));
         }
 
         return taxaBase;
     }
 
-    private BigDecimal buscarTaxaBasePorCodigoApi(String codigoApi) {
+    public record Taxa(BigDecimal valor, String origem, String dataReferencia) {
+        Taxa comValor(BigDecimal novoValor) {
+            return new Taxa(novoValor, origem, dataReferencia);
+        }
+    }
+
+    private Taxa estimativa(double valor) {
+        return new Taxa(BigDecimal.valueOf(valor), "Estimativa fixa do simulador", null);
+    }
+
+    private Taxa buscarTaxaBasePorCodigoApi(String codigoApi) {
         return switch (codigoApi) {
             case "SELIC" -> buscarUltimoValorSerie("432");
             case "CDI" -> buscarCdiAnualizado();
             case "IPCA" -> buscarIpcaAnualizado();
-            case "HGLG11" -> BigDecimal.valueOf(9.60);
-            case "PETR4" -> BigDecimal.valueOf(14.00);
-            case "BOVA11" -> BigDecimal.valueOf(12.00);
-            default -> BigDecimal.valueOf(10.00);
+            case "HGLG11" -> estimativa(9.60);
+            case "PETR4" -> estimativa(14.00);
+            case "BOVA11" -> estimativa(12.00);
+            default -> estimativa(10.00);
         };
     }
 
-    private BigDecimal buscarUltimoValorSerie(String codigoSerie) {
+    private Taxa buscarUltimoValorSerie(String codigoSerie) {
         String url = "https://api.bcb.gov.br/dados/serie/bcdata.sgs."
                 + codigoSerie
                 + "/dados/ultimos/1?formato=json";
@@ -66,7 +76,7 @@ public class IndicadorFinanceiroService {
 
             logger.info("Taxa obtida pela API do Banco Central. Série: {}, Valor: {}", codigoSerie, valor);
 
-            return valor;
+            return new Taxa(valor, "Banco Central · série " + codigoSerie, resposta[0].data());
 
         } catch (Exception e) {
             BigDecimal fallback = taxaFallback(codigoSerie);
@@ -76,14 +86,14 @@ public class IndicadorFinanceiroService {
                     fallback
             );
 
-            return fallback;
+            return new Taxa(fallback, "Estimativa substituta · Banco Central indisponível", null);
         }
     }
 
-    private BigDecimal buscarIpcaAnualizado() {
-        BigDecimal ipcaMensal = buscarUltimoValorSerie("433");
+    private Taxa buscarIpcaAnualizado() {
+        Taxa ipcaMensal = buscarUltimoValorSerie("433");
 
-        return converterTaxaMensalParaAnual(ipcaMensal);
+        return ipcaMensal.comValor(converterTaxaMensalParaAnual(ipcaMensal.valor()));
     }
 
     private BigDecimal converterTaxaMensalParaAnual(BigDecimal taxaMensalPercentual) {
@@ -107,10 +117,10 @@ public class IndicadorFinanceiroService {
         };
     }
 
-    private BigDecimal buscarCdiAnualizado() {
-        BigDecimal cdiDiario = buscarUltimoValorSerie("12");
+    private Taxa buscarCdiAnualizado() {
+        Taxa cdiDiario = buscarUltimoValorSerie("12");
 
-        return converterTaxaDiariaParaAnual(cdiDiario);
+        return cdiDiario.comValor(converterTaxaDiariaParaAnual(cdiDiario.valor()));
     }
 
     private BigDecimal converterTaxaDiariaParaAnual(BigDecimal taxaDiariaPercentual) {

@@ -188,31 +188,26 @@ export class CompareScenarios implements OnInit {
   }
 
   atualizarGrafico(series: SerieGraficoComparacao[]): void {
-    if (!series.length) return;
-
-    const maxMeses = Math.max(...series.map((s) => s.pontos.length));
-
-    const labels: string[] = [];
-    for (let i = 0; i <= maxMeses; i++) {
-      if (i % 12 === 0) {
-        const anos = i / 12;
-        labels.push(`${anos} ${anos === 1 ? 'ano' : 'anos'}`);
-      }
-    }
+    const meses = Math.max(0, ...series.flatMap(serie => serie.pontos.map(p => p.mes)));
+    const labels = Array.from({ length: meses + 1 }, (_, mes) => `Mês ${mes}`);
+    const iniciais = new Map(this.cenarios().map(c => [c.id, c.valorInicial]));
 
     const dashPatterns: number[][] = [[], [8, 4], [3, 3]];
 
-    const datasets = series.map((serie, index) => ({
-      data: serie.pontos
-        .filter((_, i) => i % 12 === 0 || i === serie.pontos.length - 1)
-        .map((p) => p.saldoFinal),
-      label: `Cenário ${index + 1} (${serie.nome})`,
-      tension: 0.35,
-      fill: false,
-      borderDash: dashPatterns[index] || [],
-      pointRadius: 3,
-      pointHoverRadius: 6,
-    }));
+    const datasets = series.map((serie, index) => {
+      const saldos = new Map(serie.pontos.map(p => [p.mes, p.saldoFinal]));
+      const inicial = iniciais.get(serie.simulacaoId);
+      if (inicial !== undefined) saldos.set(0, inicial);
+      return {
+        data: labels.map((_, mes) => saldos.get(mes) ?? null),
+        label: `Cenário ${index + 1} (${serie.nome})`,
+        tension: 0.35,
+        fill: false,
+        borderDash: dashPatterns[index] || [],
+        pointRadius: meses > 36 ? 1 : 3,
+        pointHoverRadius: 6,
+      };
+    });
 
     this.lineChartData.set({ labels, datasets });
   }

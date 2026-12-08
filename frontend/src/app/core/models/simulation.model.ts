@@ -79,6 +79,9 @@ export interface ProjecaoMensal {
 }
 
 export interface SimulacaoDetalhes {
+  previaId: string | null;
+  origemTaxa: string | null;
+  dataReferenciaTaxa: string | null;
   id: number | null;
   nome: string | null;
   objetivo: string;

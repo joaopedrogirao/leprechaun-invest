@@ -80,6 +80,8 @@
           <div class="summary-card">
             <span>Taxa mensal usada</span>
             <strong>{{ formatarTaxaMensal(dados.resumo.taxaMensalUsada) }}</strong>
+            <small>{{ dados.origemTaxa ?? 'Origem da taxa não registrada' }}</small>
+            @if (dados.dataReferenciaTaxa; as data) { <small>Referência: {{ data }}</small> }
           </div>
 
           <div class="summary-card highlight">

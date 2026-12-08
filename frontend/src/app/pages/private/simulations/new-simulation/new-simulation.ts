@@ -1,5 +1,6 @@
 import { Component, inject, signal  } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { ChartConfiguration, ChartOptions } from 'chart.js';
@@ -7,7 +8,7 @@ import { BaseChartDirective } from 'ng2-charts';
 
 
 import { Simulation } from '../../../../core/services/simulation';
-import { SimulacaoCalculoRequest, SimulacaoDetalhes, SimulacaoSalvarRequest } from '../../../../core/models/simulation.model';
+import { SimulacaoCalculoRequest, SimulacaoDetalhes } from '../../../../core/models/simulation.model';
 
 
 @Component({
@@ -31,13 +32,30 @@ export class NewSimulation {
   sucesso = signal('');
 
   formSimulacao = this.fb.group({
-    nome: ['', Validators.required],
-    valorInicial: [null, [Validators.required, Validators.min(0.01)]],
-    aporteMensal: [null, [Validators.required, Validators.min(0)]],
-    periodoMeses: [null, [Validators.required, Validators.min(1)]],
+    nome: ['', [Validators.required, Validators.maxLength(100)]],
+    valorInicial: this.fb.control<number | null>(null, [Validators.required, Validators.min(0.01)]),
+    aporteMensal: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+    periodoMeses: this.fb.control<number | null>(null, [Validators.required, Validators.min(1)]),
     objetivo: ['', Validators.required],
     nivelRiscoDesejado: ['', Validators.required],
   });
+
+  private versao = 0;
+
+  constructor() {
+    const { nome, ...camposDeCalculo } = this.formSimulacao.controls;
+    const controles: AbstractControl[] = Object.values(camposDeCalculo);
+    for (const campo of controles) {
+      campo.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+        this.versao++;
+        if (this.resultado() || this.calculando()) {
+          this.erro.set('Os dados mudaram. Calcule novamente para salvar a projeção.');
+        }
+        this.resultado.set(null);
+        this.calculando.set(false);
+      });
+    }
+  }
 
   calcularSimulacao(): void {
     if (this.camposDeCalculoInvalidos()) {
@@ -51,15 +69,18 @@ export class NewSimulation {
 
     const dados: SimulacaoCalculoRequest = this.montarRequestCalculo();
 
-    console.log('Enviando cálculo:', dados);
+    const versao = ++this.versao;
+    this.resultado.set(null);
 
     this.simulacaoService.calcularSimulacao(dados).subscribe({
       next: (resposta) => {
+        if (versao !== this.versao) return;
         this.resultado.set(resposta);
         this.atualizarGrafico();
         this.calculando.set(false);
       },
       error: (erro) => {
+        if (versao !== this.versao) return;
         console.error('Erro ao calcular simulação:', erro);
         this.erro.set('Não foi possível calcular a simulação.');
         this.calculando.set(false);
@@ -78,7 +99,8 @@ export class NewSimulation {
   }
 
   salvarSimulacao(): void {
-    if (!this.resultado()) {
+    const previaId = this.resultado()?.previaId;
+    if (!previaId || this.salvando()) {
       this.erro.set('Calcule a simulação antes de salvar.');
       return;
     }
@@ -93,9 +115,9 @@ export class NewSimulation {
     this.sucesso.set('');
     this.salvando.set(true);
 
-    const dados: SimulacaoSalvarRequest = this.montarRequestSalvar();
+    const nome = this.formSimulacao.controls.nome.value ?? '';
 
-    this.simulacaoService.salvarSimulacao(dados).subscribe({
+    this.simulacaoService.confirmarPrevia(previaId, nome).subscribe({
       next: () => {
         this.salvando.set(false);
         this.sucesso.set('Simulação salva com sucesso.');
@@ -103,7 +125,8 @@ export class NewSimulation {
       },
       error: (erro) => {
         console.error('Erro ao salvar simulação:', erro);
-        this.erro.set('Não foi possível salvar a simulação.');
+        if (erro.status === 404) this.resultado.set(null);
+        this.erro.set(erro.status === 404 ? 'Prévia indisponível. Calcule novamente.' : 'Não foi possível salvar a simulação.');
         this.salvando.set(false);
       }
     });
@@ -133,19 +156,6 @@ export class NewSimulation {
     const form = this.formSimulacao.getRawValue();
 
     return {
-      valorInicial: Number(form.valorInicial),
-      aporteMensal: Number(form.aporteMensal),
-      periodoMeses: Number(form.periodoMeses),
-      objetivo: form.objetivo ?? '',
-      nivelRiscoDesejado: form.nivelRiscoDesejado ?? ''
-    };
-  }
-
-  private montarRequestSalvar(): SimulacaoSalvarRequest {
-    const form = this.formSimulacao.getRawValue();
-
-    return {
-      nome: form.nome ?? '',
       valorInicial: Number(form.valorInicial),
       aporteMensal: Number(form.aporteMensal),
       periodoMeses: Number(form.periodoMeses),

@@ -45,6 +45,12 @@ export class Simulation {
     );
   }
 
+  confirmarPrevia(previaId: string, nome: string): Observable<SimulacaoDetalhes> {
+    return this.http.post<SimulacaoDetalhes>(
+      `${this.apiUrl}/previas/${previaId}/confirmar`, { nome }, { withCredentials: true }
+    );
+  }
+
   salvarSimulacao(dados: SimulacaoSalvarRequest): Observable<SimulacaoDetalhes> {
     return this.http.post<SimulacaoDetalhes>(
       this.apiUrl,

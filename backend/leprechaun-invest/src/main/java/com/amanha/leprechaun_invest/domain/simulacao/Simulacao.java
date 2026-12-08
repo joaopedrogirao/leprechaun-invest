@@ -61,6 +61,9 @@ public class Simulacao {
     private BigDecimal totalRendimento;
 
     private String codigoApiUsado;
+    private String origemTaxa;
+    private String dataReferenciaTaxa;
+    private String motivoRecomendacao;
 
     private LocalDateTime dataCriacao;
 

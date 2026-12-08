@@ -29,9 +29,14 @@ public class SimulacaoService {
     @Autowired
     private IndicadorFinanceiroService indicadorFinanceiroService;
 
+    @Autowired
+    private PreviasSimulacao previas;
+
     @Transactional(readOnly = true)
     public SimulacaoResponse calcular(SimulacaoRequest request, Usuario usuario) {
-        return executarCalculo(request, usuario).response();
+        ResultadoCalculo resultado = executarCalculo(request, usuario);
+        previas.registrar(usuario.getId(), request, resultado);
+        return resultado.response();
     }
 
     private ResultadoCalculo executarCalculo(SimulacaoRequest request, Usuario usuario) {
@@ -42,7 +47,8 @@ public class SimulacaoService {
 
         Investimento investimentoRecomendado = recomendarInvestimento(perfilUsuario, request, horizonte);
 
-        BigDecimal taxaAnual = indicadorFinanceiroService.buscarTaxaAnual(investimentoRecomendado);
+        var taxa = indicadorFinanceiroService.buscarTaxaAnual(investimentoRecomendado);
+        BigDecimal taxaAnual = taxa.valor().setScale(6, RoundingMode.HALF_UP);
         BigDecimal taxaMensal = converterTaxaAnualParaMensal(taxaAnual);
 
         List<ProjecaoMensalDTO> projecoes = calcularProjecaoMensal(
@@ -85,6 +91,9 @@ public class SimulacaoService {
                 request.nivelRiscoDesejado().name(),
                 horizonte.name(),
                 taxaAnual,
+                taxa.origem(),
+                taxa.dataReferencia(),
+                java.util.UUID.randomUUID(),
                 null,
                 investimentoDTO,
                 resumo,
@@ -215,17 +224,18 @@ public class SimulacaoService {
 
     private String gerarMotivoRecomendacao(Investimento investimento, PerfilInvestidor perfilUsuario, SimulacaoRequest request, HorizonteInvestimento horizonte
     ) {
-        return "O investimento "
-                + investimento.getNome()
-                + " foi recomendado porque combina com seu perfil "
-                + perfilUsuario
-                + ", com seu objetivo "
-                + request.objetivo()
-                + ", com horizonte "
-                + horizonte
-                + ", possui nível de risco "
-                + investimento.getNivelRisco()
-                + " e respeita o nível de risco desejado.";
+        List<String> afinidades = new ArrayList<>();
+        List<String> diferencas = new ArrayList<>();
+        (investimento.getPerfilRecomendado() == perfilUsuario ? afinidades : diferencas).add("perfil");
+        (investimento.getObjetivoRecomendado() == request.objetivo() ? afinidades : diferencas).add("objetivo");
+        (investimento.getHorizonteRecomendado() == horizonte ? afinidades : diferencas).add("prazo");
+        String motivo = "Atende ao valor mínimo e ao limite de risco informado.";
+        if (!afinidades.isEmpty()) motivo += " Coincide com seu " + String.join(", ", afinidades) + ".";
+        if (!diferencas.isEmpty()) motivo += " Critérios diferentes dos informados: " + String.join(", ", diferencas) + ".";
+        if (request.objetivo() == ObjetivoInvestimento.RESERVA_EMERGENCIA && investimento.getLiquidez() == NivelLiquidez.ALTA) {
+            motivo += " A liquidez alta favoreceu a escolha para a reserva de emergência.";
+        }
+        return motivo;
     }
 
     @Transactional
@@ -241,12 +251,21 @@ public class SimulacaoService {
 
         ResultadoCalculo resultado = executarCalculo(requestCalculo, usuario);
 
+        return persistir(request.nome(), requestCalculo, resultado, usuario);
+    }
+
+    @Transactional
+    public SimulacaoResponse salvarPrevia(String nome, PreviasSimulacao.Previa previa, Usuario usuario) {
+        return persistir(nome, previa.request(), previa.resultado(), usuario);
+    }
+
+    private SimulacaoResponse persistir(String nome, SimulacaoRequest request, ResultadoCalculo resultado, Usuario usuario) {
         SimulacaoResponse response = resultado.response();
         Investimento investimento = resultado.investimento();
 
         Simulacao simulacao = new Simulacao();
 
-        simulacao.setNome(request.nome());
+        simulacao.setNome(nome);
         simulacao.setUsuario(usuario);
         simulacao.setInvestimento(investimento);
 
@@ -260,6 +279,9 @@ public class SimulacaoService {
 
         simulacao.setTaxaAnualUsada(resultado.taxaAnual());
         simulacao.setTaxaMensalUsada(resultado.taxaMensal());
+        simulacao.setOrigemTaxa(response.origemTaxa());
+        simulacao.setDataReferenciaTaxa(response.dataReferenciaTaxa());
+        simulacao.setMotivoRecomendacao(response.investimentoRecomendado().motivoRecomendacao());
 
         simulacao.setValorFinal(response.resumo().valorFinal());
         simulacao.setTotalInvestido(response.resumo().totalInvestido());
@@ -314,6 +336,9 @@ public class SimulacaoService {
 
         simulacao.setTaxaAnualUsada(resultado.taxaAnual());
         simulacao.setTaxaMensalUsada(resultado.taxaMensal());
+        simulacao.setOrigemTaxa(response.origemTaxa());
+        simulacao.setDataReferenciaTaxa(response.dataReferenciaTaxa());
+        simulacao.setMotivoRecomendacao(response.investimentoRecomendado().motivoRecomendacao());
         simulacao.setValorFinal(response.resumo().valorFinal());
         simulacao.setTotalInvestido(response.resumo().totalInvestido());
         simulacao.setTotalRendimento(response.resumo().totalRendimento());
@@ -379,7 +404,7 @@ public class SimulacaoService {
                 investimento.getTipo().name(),
                 investimento.getNivelRisco().name(),
                 investimento.getPerfilRecomendado().name(),
-                "Este investimento foi recomendado para esta simulação salva."
+                simulacao.getMotivoRecomendacao() == null ? "Justificativa não registrada nesta simulação." : simulacao.getMotivoRecomendacao()
         );
 
         SimulacaoResumoDTO resumo = new SimulacaoResumoDTO(
@@ -411,6 +436,9 @@ public class SimulacaoService {
                 simulacao.getNivelRiscoDesejado().name(),
                 simulacao.getHorizonte().name(),
                 simulacao.getTaxaAnualUsada(),
+                simulacao.getOrigemTaxa(),
+                simulacao.getDataReferenciaTaxa(),
+                null,
                 simulacao.getDataCriacao(),
                 investimentoDTO,
                 resumo,

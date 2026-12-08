@@ -156,6 +156,8 @@
           <div>
             <small>Taxa mensal usada</small>
             <strong>{{ formatarTaxaMensal(resultado.resumo.taxaMensalUsada) }}</strong>
+            <small>{{ resultado.origemTaxa ?? 'Origem da taxa não registrada' }}</small>
+            @if (resultado.dataReferenciaTaxa; as data) { <small>Referência: {{ data }}</small> }
           </div>
         </div>
 
