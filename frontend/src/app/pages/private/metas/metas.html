@@ -1,0 +1,62 @@
+<header><h1>Metas em andamento</h1><a routerLink="/app/simulacoes">Escolher simulação</a></header>
+@if (erro()) { <p role="alert">{{ erro() }}</p> }
+@if (aviso()) { <p role="status">{{ aviso() }}</p> }
+@if (ocupado()) { <p role="status">Carregando…</p> }
+
+@if (criando()) {
+  <section><h2>Criar meta</h2><p>O saldo inicial, o aporte planejado e a taxa vêm da simulação escolhida. O primeiro aporte corresponde ao mês atual.</p>
+    <form #nova="ngForm" (ngSubmit)="nova.valid && criar()">
+      <label>Nome da meta<input name="nome" [(ngModel)]="nome" maxlength="100" required></label>
+      <label>Valor a alcançar (R$)<input name="alvo" type="number" step="0.01" min="0.01" max="9999999999999.99" [(ngModel)]="alvo" required></label>
+      <label>Mês da meta<input name="prazo" type="month" [min]="hoje" [max]="limite" [(ngModel)]="prazo" required></label>
+      <button [disabled]="ocupado() || nova.invalid">Criar meta</button>
+    </form>
+  </section>
+} @else if (planos().length) {
+  <label class="seletor">Escolher meta<select #escolha [value]="detalhe()?.plano?.id ?? ''" [disabled]="ocupado()" (change)="abrir(+escolha.value)">
+    <option value="" disabled>Selecione uma meta</option>
+    @for (p of planos(); track p.id) { <option [value]="p.id">{{ p.nome }}</option> }
+  </select></label>
+} @else if (!ocupado() && !erro()) {
+  <section><h2>Sua primeira meta</h2><p>Abra uma simulação salva e selecione “Criar meta” para começar a acompanhar o progresso.</p></section>
+}
+
+@if (detalhe(); as d) {
+  <section>
+    <h2>{{ d.plano.nome }}</h2>
+    <p>Meta de <strong>{{ dinheiro(d.plano.alvo) }}</strong> até {{ mesTexto(d.plano.prazo) }}.</p>
+    <progress [value]="d.saldoAtual" [max]="d.plano.alvo" aria-label="Progresso da meta"></progress>
+    <p><strong>{{ dinheiro(d.saldoAtual) }}</strong> · {{ d.registros.length ? 'Saldo informado em ' + mesTexto(d.registros[d.registros.length - 1].mes) : 'Saldo inicial' }}</p>
+    <div class="grafico"><canvas baseChart type="line" [data]="grafico()" [options]="opcoes" aria-label="Plano original e saldos mensais registrados" role="img"></canvas></div>
+    <p>Plano original desde {{ mesTexto(d.plano.inicio) }} · {{ dinheiro(d.plano.inicial) }} iniciais e {{ dinheiro(d.plano.aporte) }} por mês.</p>
+  </section>
+  <section><h2>Alternativas com o último saldo</h2>
+    @if (d.saldoAtual >= d.plano.alvo) { <p>Meta atingida. O saldo informado já cobre o valor desejado.</p> }
+    @else {
+      <div class="alternativas"><div><h3>Manter o prazo</h3>
+        @if (d.aporteNecessario !== null) {
+          <strong>{{ dinheiro(d.aporteNecessario) }} por mês</strong><p>{{ d.mesesRestantes }} {{ d.mesesRestantes === 1 ? 'mês' : 'meses' }} de aporte até {{ mesTexto(d.plano.prazo) }}.</p>
+        } @else { <p>Não há mais aportes previstos até a data da meta.</p> }
+      </div><div><h3>Manter o aporte</h3>
+        <strong>{{ dinheiro(d.aporteAtual) }} por mês</strong>
+        <p>{{ d.previsao ? 'Previsão de alcançar a meta em ' + mesTexto(d.previsao) + '.' : 'A meta não é alcançada nos próximos 600 meses com esse aporte.' }}</p>
+      </div></div>
+      <p>Estimativa com a taxa mensal do plano ({{ (d.plano.taxa * 100).toLocaleString('pt-BR', {maximumFractionDigits: 4}) }}%).
+        O cálculo parte do último saldo informado e usa o último aporte registrado, ou o aporte planejado até o primeiro registro.
+        Meses sem registro não acrescentam saldo.</p>
+    }
+  </section>
+  <section><h2>Registrar progresso</h2><p>Informe o aporte do mês e o saldo total após o aporte. Se escolher um mês já registrado, você poderá corrigir os valores.</p>
+    <form #registro="ngForm" (ngSubmit)="registro.valid && registrar()">
+      <label>Mês<input type="month" name="mes" [(ngModel)]="mes" (ngModelChange)="preencherRegistro()" [min]="d.plano.inicio.slice(0,7)" [max]="d.mesAtual.slice(0,7)" required></label>
+      <label>Aporte realizado (R$)<input type="number" name="aporte" min="0" max="9999999999999.99" step="0.01" [(ngModel)]="aporte" required></label>
+      <label>Saldo total (R$)<input type="number" name="saldo" min="0" max="9999999999999.99" step="0.01" [(ngModel)]="saldo" required></label>
+      <button [disabled]="ocupado() || registro.invalid">Salvar registro</button>
+    </form>
+    @if (d.registros.length) {
+      <table><caption>Histórico mensal</caption><thead><tr><th>Mês</th><th>Aporte</th><th>Saldo informado</th><th>Variação além do aporte</th></tr></thead>
+        <tbody>@for (r of historico(); track r.mes) { <tr><td>{{ mesTexto(r.mes) }}</td><td>{{ dinheiro(r.aporte) }}</td><td>{{ dinheiro(r.saldo) }}</td><td>{{ r.variacao === null ? 'Sem saldo anterior' : dinheiro(r.variacao) }}</td></tr> }</tbody>
+      </table>
+    }
+  </section>
+}

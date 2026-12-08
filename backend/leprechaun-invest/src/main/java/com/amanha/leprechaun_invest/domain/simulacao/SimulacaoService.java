@@ -194,7 +194,7 @@ public class SimulacaoService {
     }
 
     // Busca o menor aporte em centavos que alcança a meta com o arredondamento da projeção.
-    static BigDecimal calcularAporteParaMeta(BigDecimal inicial, int meses, BigDecimal taxa, BigDecimal meta) {
+    public static BigDecimal calcularAporteParaMeta(BigDecimal inicial, int meses, BigDecimal taxa, BigDecimal meta) {
         long inferior = 0;
         long superior = taxa.signum() >= 0 ? meta.movePointRight(2).longValueExact() : 999_999_999_999_999L;
         while (inferior < superior) {
@@ -219,7 +219,7 @@ public class SimulacaoService {
         return saldo;
     }
 
-    private static ProjecaoMensalDTO projetarMes(int mes, BigDecimal saldo, BigDecimal aporte, BigDecimal taxa) {
+    public static ProjecaoMensalDTO projetarMes(int mes, BigDecimal saldo, BigDecimal aporte, BigDecimal taxa) {
         BigDecimal saldoComAporte = saldo.add(aporte);
         BigDecimal rendimento = saldoComAporte.multiply(taxa).setScale(2, RoundingMode.HALF_UP);
         BigDecimal saldoFinal = saldoComAporte.add(rendimento).setScale(2, RoundingMode.HALF_UP);
@@ -227,7 +227,7 @@ public class SimulacaoService {
                 aporte.setScale(2, RoundingMode.HALF_UP), rendimento, saldoFinal);
     }
 
-    static List<ProjecaoMensalDTO> calcularProjecaoMensal(BigDecimal valorInicial, BigDecimal aporteMensal,
+    public static List<ProjecaoMensalDTO> calcularProjecaoMensal(BigDecimal valorInicial, BigDecimal aporteMensal,
                                                           int periodoMeses, BigDecimal taxaMensal) {
         List<ProjecaoMensalDTO> projecoes = new ArrayList<>(periodoMeses);
         BigDecimal saldo = valorInicial;

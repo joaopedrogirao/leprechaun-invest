@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChartConfiguration, ChartOptions } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -10,7 +10,7 @@ import { SimulacaoDetalhes, SimulacaoSalvarRequest  } from '../../../../core/mod
 
 @Component({
   selector: 'app-simulation-details',
-  imports: [CommonModule, BaseChartDirective, ReactiveFormsModule],
+  imports: [RouterLink, CommonModule, BaseChartDirective, ReactiveFormsModule],
   templateUrl: './simulation-details.html',
   styleUrl: './simulation-details.scss',
 })

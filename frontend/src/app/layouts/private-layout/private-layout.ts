@@ -35,6 +35,7 @@ export class PrivateLayout {
   navItems: NavItem[] = [
     { icon: 'dashboard',        label: 'Dashboard',            route: '/app/dashboard' },
     { icon: 'candlestick_chart', label: 'Simulações',          route: '/app/simulacoes' },
+    { icon: 'flag', label: 'Metas em andamento', route: '/app/metas' },
     { icon: 'recommend',        label: 'Recomendações',        route: '/app/recomendacoes' },
     { icon: 'person',           label: 'Perfil do Investidor', route: '/app/perfil' },
     { icon: 'school',           label: 'Educação Financeira',  route: '/app/educacao' },

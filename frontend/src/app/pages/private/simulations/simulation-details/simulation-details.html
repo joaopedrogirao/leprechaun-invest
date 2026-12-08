@@ -9,6 +9,9 @@
       <p>Entenda a recomendação, o resultado financeiro e a evolução mensal da projeção.</p>
     </div>
       <div class="page-actions">
+        @if (detalhes(); as simulacao) {
+          <a class="edit-button" routerLink="/app/metas" [queryParams]="{ simulacao: simulacao.id }">Criar meta</a>
+        }
         <button type="button" class="edit-button" (click)="abrirModalEdicao()">
           Editar simulação
         </button>
