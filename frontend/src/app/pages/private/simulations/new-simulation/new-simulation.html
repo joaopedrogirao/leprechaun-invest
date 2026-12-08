@@ -29,6 +29,13 @@
 
           <div class="form-grid">
             <div class="form-group full">
+              <label for="modo">O que você quer calcular?</label>
+              <select id="modo" #modo (change)="selecionarModo(modo.value === 'meta')">
+                <option value="saldo">Quanto vou acumular?</option>
+                <option value="meta">Quanto preciso investir por mês?</option>
+              </select>
+            </div>
+            <div class="form-group full">
               <label for="nome">Nome da simulação</label>
               <input
                 id="nome"
@@ -49,6 +56,12 @@
               />
             </div>
 
+            @if (porMeta()) {
+              <div class="form-group">
+                <label for="valorMeta">Quanto quer alcançar (R$)?</label>
+                <input id="valorMeta" type="number" min="0.01" step="0.01" formControlName="valorMeta" placeholder="Ex: 20000" />
+              </div>
+            } @else {
             <div class="form-group">
               <label for="aporteMensal">Aporte mensal(R$)</label>
               <input
@@ -59,6 +72,7 @@
                 placeholder="0,00"
               />
             </div>
+            }
 
             <div class="form-group">
               <label for="periodoMeses">Prazo(meses)</label>
@@ -102,7 +116,7 @@
           </button>
 
           <button class="btn btn-primary" type="submit" [disabled]="calculando()">
-            {{ calculando() ? 'Calculando...' : 'Calcular projeção' }}
+            {{ calculando() ? 'Calculando...' : (porMeta() ? 'Calcular aporte mensal' : 'Calcular projeção') }}
           </button>
         </div>
 
@@ -113,12 +127,22 @@
       <div class="result-header">
         <div>
           <h2>Resultado da projeção</h2>
-          <p>O sistema recomendará automaticamente o investimento mais adequado.</p>
+
         </div>
       </div>
 
       @if (resultado(); as resultado) {
 
+        @if (porMeta()) {
+          <div class="recommended-investment" aria-live="polite">
+            <span>Aporte mensal estimado</span>
+            <strong>{{ formatarMoeda(resultado.resumo.aporteMensal) }}</strong>
+            <p>Para alcançar {{ formatarMoeda(formSimulacao.controls.valorMeta.value!) }} em {{ resultado.resumo.periodoMeses }} meses.</p>
+            @if (resultado.resumo.aporteMensal === 0) {
+              <p>Pela projeção, o saldo inicial já é suficiente para atingir a meta nesse prazo.</p>
+            }
+          </div>
+        }
         <div class="recommended-investment">
           <span>Investimento recomendado</span>
           <strong>{{ resultado.investimentoRecomendado.nome }}</strong>
@@ -192,7 +216,7 @@
       } @else {
         <div class="empty-result">
           <h3>Nenhuma projeção calculada</h3>
-          <p>Preencha os dados da simulação e clique em calcular para visualizar o resultado.</p>
+          <p>Preencha os dados e calcule para visualizar o resultado.</p>
         </div>
       }
     </section>

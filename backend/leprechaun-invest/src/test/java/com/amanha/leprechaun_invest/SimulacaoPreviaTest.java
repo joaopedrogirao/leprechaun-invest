@@ -6,7 +6,8 @@ import com.amanha.leprechaun_invest.domain.simulacao.*;
 import com.amanha.leprechaun_invest.domain.usuario.PerfilInvestidor;
 import com.amanha.leprechaun_invest.domain.usuario.Usuario;
 import com.amanha.leprechaun_invest.infra.exception.RecursoNaoEncontradoException;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -20,8 +21,9 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 
 class SimulacaoPreviaTest {
-    @Test
-    void confirmaUmaVezComAMesmaTaxaMesmoQuandoOBancoCentralEstaIndisponivel() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void confirmaUmaVezComAMesmaTaxaMesmoQuandoOBancoCentralEstaIndisponivel(boolean porMeta) {
         var indicador = new IndicadorFinanceiroService();
         var http = (RestTemplate) ReflectionTestUtils.getField(indicador, "restTemplate");
         var bcb = MockRestServiceServer.bindTo(http).build();
@@ -51,8 +53,8 @@ class SimulacaoPreviaTest {
         var usuario = new Usuario();
         usuario.setId(2L);
         usuario.setPerfilInvestidor(PerfilInvestidor.CONSERVADOR);
-        var request = new SimulacaoRequest(BigDecimal.TEN, BigDecimal.ONE, 18,
-                ObjetivoInvestimento.MEDIO_PRAZO, NivelRisco.BAIXO);
+        var request = new SimulacaoRequest(BigDecimal.TEN, porMeta ? null : BigDecimal.ONE, 18,
+                ObjetivoInvestimento.MEDIO_PRAZO, NivelRisco.BAIXO, porMeta ? new BigDecimal("2000") : null);
         var previa = servico.calcular(request, usuario);
         assertThat(previa.origemTaxa()).contains("substituta");
         assertThatThrownBy(() -> previas.confirmar(previa.previaId(), 3L, p -> null))

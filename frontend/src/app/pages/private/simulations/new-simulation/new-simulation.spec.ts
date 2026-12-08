@@ -10,19 +10,39 @@ describe('NewSimulation', () => {
   const resposta = { previaId: 'previa-1', projecaoMensal: [] } as unknown as SimulacaoDetalhes;
   let calculo: Subject<SimulacaoDetalhes>;
   let tela: NewSimulation;
+  const calcularSimulacao = vi.fn(() => calculo);
   const confirmarPrevia = vi.fn(() => of(resposta));
 
   beforeEach(() => {
     calculo = new Subject();
     confirmarPrevia.mockClear();
+    calcularSimulacao.mockClear();
     TestBed.configureTestingModule({ providers: [
-      { provide: Simulation, useValue: { calcularSimulacao: () => calculo, confirmarPrevia } },
+      { provide: Simulation, useValue: { calcularSimulacao, confirmarPrevia } },
       { provide: Router, useValue: { navigate: vi.fn() } }
     ] });
     tela = TestBed.runInInjectionContext(() => new NewSimulation());
     tela.formSimulacao.patchValue({ nome: 'Plano', valorInicial: 1000, aporteMensal: 200,
       periodoMeses: 18, objetivo: 'LONGO_PRAZO', nivelRiscoDesejado: 'BAIXO' });
     tela.calcularSimulacao();
+  });
+
+  it('envia apenas a meta e invalida o resultado quando o prazo muda', () => {
+    tela.selecionarModo(true);
+    tela.calcularSimulacao();
+    expect(calcularSimulacao).toHaveBeenCalledTimes(1);
+    tela.formSimulacao.controls.valorMeta.setValue(20000);
+    tela.calcularSimulacao();
+    expect(calcularSimulacao).toHaveBeenLastCalledWith({ valorInicial: 1000, valorMeta: 20000,
+      periodoMeses: 18, objetivo: 'LONGO_PRAZO', nivelRiscoDesejado: 'BAIXO' });
+    calculo.next(resposta);
+    expect(tela.resultado()).toBe(resposta);
+    tela.formSimulacao.controls.periodoMeses.setValue(36);
+    expect(tela.resultado()).toBeNull();
+    tela.selecionarModo(false);
+    tela.calcularSimulacao();
+    expect(calcularSimulacao).toHaveBeenLastCalledWith({ valorInicial: 1000, aporteMensal: 200,
+      periodoMeses: 36, objetivo: 'LONGO_PRAZO', nivelRiscoDesejado: 'BAIXO' });
   });
 
   it('invalida a prévia quando o aporte muda', () => {

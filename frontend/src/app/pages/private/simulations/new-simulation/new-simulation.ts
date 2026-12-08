@@ -25,6 +25,7 @@ export class NewSimulation {
 
   resultado = signal<SimulacaoDetalhes | null>(null);
 
+  porMeta = signal(false);
   calculando = signal(false);
   salvando = signal(false);
 
@@ -35,7 +36,9 @@ export class NewSimulation {
     nome: ['', [Validators.required, Validators.maxLength(100)]],
     valorInicial: this.fb.control<number | null>(null, [Validators.required, Validators.min(0.01)]),
     aporteMensal: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
-    periodoMeses: this.fb.control<number | null>(null, [Validators.required, Validators.min(1)]),
+    valorMeta: this.fb.control<number | null>({ value: null, disabled: true },
+      [Validators.required, Validators.min(0.01), Validators.max(9999999999999.99), Validators.pattern(/^\d+(\.\d{1,2})?$/)]),
+    periodoMeses: this.fb.control<number | null>(null, [Validators.required, Validators.min(1), Validators.max(600), Validators.pattern(/^\d+$/)]),
     objetivo: ['', Validators.required],
     nivelRiscoDesejado: ['', Validators.required],
   });
@@ -57,9 +60,18 @@ export class NewSimulation {
     }
   }
 
+  selecionarModo(porMeta: boolean): void {
+    if (this.porMeta() === porMeta) return;
+    this.porMeta.set(porMeta);
+    const { valorMeta, aporteMensal } = this.formSimulacao.controls;
+    (porMeta ? aporteMensal : valorMeta).disable();
+    (porMeta ? valorMeta : aporteMensal).enable();
+    this.erro.set('');
+  }
+
   calcularSimulacao(): void {
     if (this.camposDeCalculoInvalidos()) {
-      this.erro.set('Preencha valor inicial, aporte mensal, prazo, objetivo e risco antes de calcular.');
+      this.erro.set(this.porMeta() ? 'Informe uma meta positiva em reais, o valor inicial, um prazo de 1 a 600 meses, objetivo e risco.' : 'Confira o valor inicial, aporte mensal, prazo de 1 a 600 meses, objetivo e risco.');
       return;
     }
 
@@ -82,20 +94,15 @@ export class NewSimulation {
       error: (erro) => {
         if (versao !== this.versao) return;
         console.error('Erro ao calcular simulação:', erro);
-        this.erro.set('Não foi possível calcular a simulação.');
+        this.erro.set(erro.error?.erro ?? 'Não foi possível calcular a simulação.');
         this.calculando.set(false);
       }
     });
   }
 
   private camposDeCalculoInvalidos(): boolean {
-    const valorInicial = this.formSimulacao.get('valorInicial')?.invalid;
-    const aporteMensal = this.formSimulacao.get('aporteMensal')?.invalid;
-    const periodoMeses = this.formSimulacao.get('periodoMeses')?.invalid;
-    const objetivo = this.formSimulacao.get('objetivo')?.invalid;
-    const nivelRiscoDesejado = this.formSimulacao.get('nivelRiscoDesejado')?.invalid;
-
-    return !!valorInicial || !!aporteMensal || !!periodoMeses || !!objetivo || !!nivelRiscoDesejado;
+    const { nome, ...campos } = this.formSimulacao.controls;
+    return Object.values(campos).some(campo => campo.invalid);
   }
 
   salvarSimulacao(): void {
@@ -157,7 +164,7 @@ export class NewSimulation {
 
     return {
       valorInicial: Number(form.valorInicial),
-      aporteMensal: Number(form.aporteMensal),
+      ...(this.porMeta() ? { valorMeta: Number(form.valorMeta) } : { aporteMensal: Number(form.aporteMensal) }),
       periodoMeses: Number(form.periodoMeses),
       objetivo: form.objetivo ?? '',
       nivelRiscoDesejado: form.nivelRiscoDesejado ?? ''

@@ -14,13 +14,12 @@ export interface Simulation {
   dataCriacao: Date;
 }
 
-export interface SimulacaoCalculoRequest {
+export type SimulacaoCalculoRequest = {
   valorInicial: number;
-  aporteMensal: number;
   periodoMeses: number;
   objetivo: string;
   nivelRiscoDesejado: string;
-}
+} & ({ aporteMensal: number } | { valorMeta: number });
 
 export interface SimulacaoSalvarRequest {
   nome: string;
